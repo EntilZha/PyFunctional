@@ -11,7 +11,7 @@ from itertools import (
 )
 import collections
 import types
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from functional.execution import ExecutionStrategies
 
@@ -646,6 +646,16 @@ def partition_t(wrap, func):
     )
 
 
+def _join_values_by_key(sequence):
+    """Group all values per join key without discarding repeated pairs."""
+    if isinstance(sequence, Mapping):
+        sequence = sequence.items()
+    grouped = collections.defaultdict(list)
+    for key, value in sequence:
+        grouped[key].append(value)
+    return grouped
+
+
 def inner_join_impl(other, sequence):
     """
     Implementation for part of join_impl
@@ -653,17 +663,15 @@ def inner_join_impl(other, sequence):
     :param sequence: first sequence to join with
     :return: joined sequence
     """
-    seq_dict = {}
-    for element in sequence:
-        seq_dict[element[0]] = element[1]
-    seq_kv = seq_dict
-    other_kv = dict(other)
+    seq_kv = _join_values_by_key(sequence)
+    other_kv = _join_values_by_key(other)
     keys = seq_kv.keys() if len(seq_kv) < len(other_kv) else other_kv.keys()
-    result = {}
-    for k in keys:
-        if k in seq_kv and k in other_kv:
-            result[k] = (seq_kv[k], other_kv[k])
-    return result.items()
+    return [
+        (key, pair)
+        for key in keys
+        if key in seq_kv and key in other_kv
+        for pair in product(seq_kv[key], other_kv[key])
+    ]
 
 
 def join_impl(other, join_type, sequence):
@@ -676,11 +684,8 @@ def join_impl(other, join_type, sequence):
     """
     if join_type == "inner":
         return inner_join_impl(other, sequence)
-    seq_dict = {}
-    for element in sequence:
-        seq_dict[element[0]] = element[1]
-    seq_kv = seq_dict
-    other_kv = dict(other)
+    seq_kv = _join_values_by_key(sequence)
+    other_kv = _join_values_by_key(other)
     if join_type == "left":
         keys = seq_kv.keys()
     elif join_type == "right":
@@ -689,10 +694,11 @@ def join_impl(other, join_type, sequence):
         keys = set(list(seq_kv.keys()) + list(other_kv.keys()))
     else:
         raise TypeError("Wrong type of join specified")
-    result = {}
-    for k in keys:
-        result[k] = (seq_kv.get(k), other_kv.get(k))
-    return result.items()
+    return [
+        (key, pair)
+        for key in keys
+        for pair in product(seq_kv.get(key, (None,)), other_kv.get(key, (None,)))
+    ]
 
 
 def join_t(other, join_type):

@@ -1,5 +1,9 @@
 # Changelog
 
+## Next Release
+
+- Fixed joins silently dropping values with repeated keys; all matching pairs and applicable unmatched values are retained (#220).
+
 ## Release 1.6
 
 - Added [parametrize](https://pypi.org/project/parametrize/) for parameterized unit tests
