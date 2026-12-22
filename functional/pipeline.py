@@ -1423,7 +1423,7 @@ class Sequence(Generic[_T_co]):
         Sequence and other must be composed of (Key, Value) pairs.
         If self.sequence contains (K, V) pairs and other contains (K, W) pairs, the return result
         is a sequence of (K, (V, W)) pairs. Will return only elements
-        where the key exists in both sequences.
+        where the key exists in both sequences. Repeated keys produce every matching pair.
 
         >>> seq([('a', 1), ('b', 2), ('c', 3)]).inner_join([('a', 2), ('c', 5)])
         [('a', (1, 2)), ('c', (3, 5))]
@@ -1439,8 +1439,9 @@ class Sequence(Generic[_T_co]):
         pairs and other contains (K, W) pairs, the return result is a sequence of (K, (V, W)) pairs.
         If join_type is "left", V values will always be present, W values may be present or None.
         If join_type is "right", W values will always be present, W values may be present or None.
-        If join_type is "outer", V or W may be present or None,
-        but never at the same time.
+        If join_type is "outer", both values are present for matching keys; otherwise
+        the missing side is represented by None. Repeated keys produce every matching
+        pair, and each unmatched value is retained by the applicable outer join.
 
         >>> seq([('a', 1), ('b', 2), ('c', 3)]).join([('a', 2), ('c', 5)], "inner")
         [('a', (1, 2)), ('c', (3, 5))]
@@ -1449,16 +1450,19 @@ class Sequence(Generic[_T_co]):
         [('a', (1, 2)), ('c', (3, 5))]
 
         >>> seq([('a', 1), ('b', 2)]).join([('a', 3), ('c', 4)], "left")
-        [('a', (1, 3)), ('b', (2, None)]
+        [('a', (1, 3)), ('b', (2, None))]
 
         >>> seq([('a', 1), ('b', 2)]).join([('a', 3), ('c', 4)], "right")
-        [('a', (1, 3)), ('c', (None, 4)]
+        [('a', (1, 3)), ('c', (None, 4))]
 
-        >>> seq([('a', 1), ('b', 2)]).join([('a', 3), ('c', 4)], "outer")
+        >>> sorted(seq([('a', 1), ('b', 2)]).join([('a', 3), ('c', 4)], "outer"))
         [('a', (1, 3)), ('b', (2, None)), ('c', (None, 4))]
 
+        >>> seq([('a', 1), ('a', 2)]).join([('a', 3), ('a', 4)])
+        [('a', (1, 3)), ('a', (1, 4)), ('a', (2, 3)), ('a', (2, 4))]
+
         :param other: sequence to join with
-        :param join_type: specifies join_type, may be "left", "right", or "outer"
+        :param join_type: one of "inner", "left", "right", or "outer"
         :return: side joined sequence of (K, (V, W)) pairs
         """
         return self._transform(transformations.join_t(other, join_type))
@@ -1467,10 +1471,11 @@ class Sequence(Generic[_T_co]):
         """
         Sequence and other must be composed of (Key, Value) pairs. If self.sequence contains (K, V)
         pairs and other contains (K, W) pairs, the return result is a sequence of (K, (V, W)) pairs.
-        V values will always be present, W values may be present or None.
+        Repeated keys produce every matching pair.
+        Each unmatched left value is paired with None.
 
-        >>> seq([('a', 1), ('b', 2)]).join([('a', 3), ('c', 4)])
-        [('a', (1, 3)), ('b', (2, None)]
+        >>> seq([('a', 1), ('b', 2)]).left_join([('a', 3), ('c', 4)])
+        [('a', (1, 3)), ('b', (2, None))]
 
         :param other: sequence to join with
         :return: left joined sequence of (K, (V, W)) pairs
@@ -1481,10 +1486,11 @@ class Sequence(Generic[_T_co]):
         """
         Sequence and other must be composed of (Key, Value) pairs. If self.sequence contains (K, V)
         pairs and other contains (K, W) pairs, the return result is a sequence of (K, (V, W)) pairs.
-        W values will always bepresent, V values may be present or None.
+        Repeated keys produce every matching pair.
+        Each unmatched right value is paired with None.
 
-        >>> seq([('a', 1), ('b', 2)]).join([('a', 3), ('c', 4)])
-        [('a', (1, 3)), ('b', (2, None)]
+        >>> seq([('a', 1), ('b', 2)]).right_join([('a', 3), ('c', 4)])
+        [('a', (1, 3)), ('c', (None, 4))]
 
         :param other: sequence to join with
         :return: right joined sequence of (K, (V, W)) pairs
@@ -1495,9 +1501,10 @@ class Sequence(Generic[_T_co]):
         """
         Sequence and other must be composed of (Key, Value) pairs. If self.sequence contains (K, V)
         pairs and other contains (K, W) pairs, the return result is a sequence of (K, (V, W)) pairs.
-        One of V or W will always be not None, but the other may be None
+        Repeated keys produce every matching pair.
+        Each unmatched value from either side is paired with None.
 
-        >>> seq([('a', 1), ('b', 2)]).outer_join([('a', 3), ('c', 4)], "outer")
+        >>> sorted(seq([('a', 1), ('b', 2)]).outer_join([('a', 3), ('c', 4)]))
         [('a', (1, 3)), ('b', (2, None)), ('c', (None, 4))]
 
         :param other: sequence to join with

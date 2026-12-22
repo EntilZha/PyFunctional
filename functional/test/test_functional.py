@@ -621,6 +621,49 @@ class TestPipeline(unittest.TestCase):
         self.assertDictEqual(dict(result0), dict(expect))
         self.assertDictEqual(dict(result1), dict(expect))
 
+    def test_join_with_repeated_keys(self):
+        left = [("a", 1), ("left", 2), ("a", 1), ("left", 3)]
+        right = [("a", 4), ("right", 5), ("a", 6), ("right", 7)]
+        matches = [("a", (1, 4)), ("a", (1, 6))] * 2
+        left_only = [("left", (2, None)), ("left", (3, None))]
+        right_only = [("right", (None, 5)), ("right", (None, 7))]
+
+        for join_type, expected in (
+            ("inner", matches),
+            ("left", matches + left_only),
+            ("right", matches + right_only),
+            ("outer", matches + left_only + right_only),
+        ):
+            with self.subTest(join_type=join_type):
+                self.assertCountEqual(self.seq(left).join(right, join_type), expected)
+                self.assertCountEqual(
+                    getattr(self.seq(left), join_type + "_join")(self.seq(right)),
+                    expected,
+                )
+
+    def test_join_repeated_keys_on_one_side(self):
+        left = [("a", 1), ("a", 2), ("b", 3)]
+        right = {"a": None, "b": 4, "c": 5}
+        self.assertCountEqual(
+            self.seq(left).inner_join(right),
+            [("a", (1, None)), ("a", (2, None)), ("b", (3, 4))],
+        )
+        self.assertCountEqual(
+            self.seq(right).inner_join(iter(left)),
+            [("a", (None, 1)), ("a", (None, 2)), ("b", (4, 3))],
+        )
+
+    def test_join_repeated_keys_with_empty_side(self):
+        repeated = [("a", 1), ("a", 2)]
+        self.assertCountEqual(
+            self.seq(repeated).left_join([]), [("a", (1, None)), ("a", (2, None))]
+        )
+        self.assertCountEqual(
+            self.seq([]).right_join(repeated), [("a", (None, 1)), ("a", (None, 2))]
+        )
+        self.assertEqual(self.seq(repeated).inner_join([]).to_list(), [])
+        self.assertEqual(self.seq([]).outer_join([]).to_list(), [])
+
     def test_join(self):
         with self.assertRaises(TypeError):
             self.seq([(1, 2)]).join([(2, 3)], "").to_list()
